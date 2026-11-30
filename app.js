@@ -28,18 +28,61 @@ function finishSlide(next){
   position=next;if(position<3)position+=7;if(position>9)position-=7;
   track.style.transform=`translate3d(${galleryX()}px,0,0)`;
   if(galleryAnimation){galleryAnimation.cancel();galleryAnimation=null}
-  sliding=false;$('#prev').disabled=$('#next').disabled=false;updateGallery();
+  sliding=false;if($('#prev'))$('#prev').disabled=false;if($('#next'))$('#next').disabled=false;updateGallery();
 }
 function slide(direction){
-  if(sliding)return;sliding=true;$('#prev').disabled=$('#next').disabled=true;
+  if(sliding)return;sliding=true;if($('#prev'))$('#prev').disabled=true;if($('#next'))$('#next').disabled=true;
   const next=position+direction;
   if(reducedMotion.matches){finishSlide(next);return}
   galleryAnimation=track.animate([{transform:`translate3d(${galleryX()}px,0,0)`},{transform:`translate3d(${galleryX(next)}px,0,0)`}],{duration:850,easing:'cubic-bezier(.22,.61,.36,1)',fill:'forwards'});
-  galleryAnimation.finished.then(()=>finishSlide(next)).catch(()=>{});
+  galleryAnimation.finished.then(()=>finishSlide(next)).catch(()=>{sliding=false;});
 }
-$('#prev').onclick=()=>slide(-1);$('#next').onclick=()=>slide(1);
+if($('#prev'))$('#prev').onclick=()=>{slide(-1);startAutoSlide();};
+if($('#next'))$('#next').onclick=()=>{slide(1);startAutoSlide();};
 new ResizeObserver(()=>{if(sliding)finishSlide(position);else{track.style.transform=`translate3d(${galleryX()}px,0,0)`;updateGallery()}}).observe($('.gallery'));
-$('#close-photo').onclick=()=>$('#lightbox').close();$('#lightbox').onclick=e=>{if(e.target===$('#lightbox'))$('#lightbox').close()};gallery();
+$('#close-photo').onclick=()=>{$('#lightbox').close();startAutoSlide();};
+$('#lightbox').onclick=e=>{if(e.target===$('#lightbox')){$('#lightbox').close();startAutoSlide();}};
+$('#lightbox').addEventListener('close',startAutoSlide);
+
+let autoSlideTimer=null;
+const AUTO_SLIDE_INTERVAL=3200;
+function startAutoSlide(){
+  stopAutoSlide();
+  autoSlideTimer=setInterval(()=>{
+    const lb=$('#lightbox');
+    if(!document.hidden&&(!lb||!lb.open)){
+      slide(1);
+    }
+  },AUTO_SLIDE_INTERVAL);
+}
+function stopAutoSlide(){
+  if(autoSlideTimer){clearInterval(autoSlideTimer);autoSlideTimer=null;}
+}
+
+const galleryWrap=$('.gallery');
+if(galleryWrap){
+  galleryWrap.addEventListener('mouseenter',stopAutoSlide);
+  galleryWrap.addEventListener('mouseleave',startAutoSlide);
+  let touchStartX=0;
+  galleryWrap.addEventListener('touchstart',e=>{
+    touchStartX=e.changedTouches[0].screenX;
+    stopAutoSlide();
+  },{passive:true});
+  galleryWrap.addEventListener('touchend',e=>{
+    const diff=touchStartX-e.changedTouches[0].screenX;
+    if(Math.abs(diff)>40){
+      slide(diff>0?1:-1);
+    }
+    setTimeout(startAutoSlide,2000);
+  },{passive:true});
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)stopAutoSlide();
+  else startAutoSlide();
+});
+
+gallery();
+startAutoSlide();
 
 // Scratch away the actual paper layer; the only content below it is the date.
 const canvas=$('#scratch'),ctx=canvas.getContext('2d',{willReadFrequently:true});

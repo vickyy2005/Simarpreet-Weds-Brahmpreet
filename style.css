@@ -274,3 +274,8 @@ footer{background:linear-gradient(to bottom,var(--paper) 0,#d8c2a8 38px,#ad8772 
     font-size: 42px !important;
   }
 }
+
+/* Hide manual click arrows/controls in favor of automatic smooth scrolling */
+.gallery-controls {
+  display: none !important;
+}
